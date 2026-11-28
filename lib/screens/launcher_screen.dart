@@ -1,8 +1,15 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/auth_profile.dart';
 import '../models/imported_build.dart';
+import '../services/android_game_service.dart';
 import '../services/app_settings.dart';
 import '../services/build_archive_service.dart';
 import '../services/build_library.dart';
@@ -32,6 +39,7 @@ class LauncherScreen extends StatefulWidget {
 
 class _LauncherScreenState extends State<LauncherScreen> {
   final _archive = BuildArchiveService();
+  final _androidGame = AndroidGameService();
   final _library = BuildLibrary();
   final _catalog = FortForgeService();
   final _builds = <ImportedBuild>[];
@@ -119,6 +127,150 @@ class _LauncherScreenState extends State<LauncherScreen> {
     if (added != null && mounted) await _editBuild(added);
   }
 
+
+  (int, int, int)? _versionParts(String value) {
+    final match = RegExp(r'([0-9]+)[.]([0-9]+)(?:[.]([0-9]+))?').firstMatch(value);
+    if (match == null) return null;
+    return (
+      int.parse(match.group(1)!),
+      int.parse(match.group(2)!),
+      int.parse(match.group(3) ?? '0'),
+    );
+  }
+
+  int? _changelist(String value) {
+    final tagged = RegExp(r'CL[-_ ]?([0-9]+)', caseSensitive: false)
+        .firstMatch(value);
+    if (tagged != null) return int.tryParse(tagged.group(1)!);
+    final suffix = RegExp(r'[-_]([0-9]{5,})$').firstMatch(value);
+    return suffix == null ? null : int.tryParse(suffix.group(1)!);
+  }
+
+  bool _versionsMatchExactly(String buildVersion, String apkVersion) {
+    final buildParts = _versionParts(buildVersion);
+    final apkParts = _versionParts(apkVersion);
+    final buildCl = _changelist(buildVersion);
+    final apkCl = _changelist(apkVersion);
+    return buildParts != null &&
+        apkParts != null &&
+        buildCl != null &&
+        apkCl != null &&
+        buildParts == apkParts &&
+        buildCl == apkCl;
+  }
+
+  Future<void> _importApk(ImportedBuild build) async {
+    File? stagedFile;
+    try {
+      final picked = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const <String>['apk'],
+        withData: true,
+      );
+      if (picked == null || picked.files.isEmpty) return;
+      final selected = picked.files.single;
+      String? sourcePath = selected.path;
+      File? sourceFile =
+          sourcePath == null || sourcePath.isEmpty ? null : File(sourcePath);
+
+      // Some Android document providers return a stale/unreadable path while
+      // still supplying the selected APK bytes. Prefer staging those bytes
+      // whenever the reported path cannot be read.
+      if ((sourceFile == null || !await sourceFile.exists()) &&
+          selected.bytes != null) {
+        final cache = await getTemporaryDirectory();
+        final staged = File(p.join(
+          cache.path,
+          'revive-import-${DateTime.now().microsecondsSinceEpoch}.apk',
+        ));
+        await staged.writeAsBytes(selected.bytes!, flush: true);
+        stagedFile = staged;
+        sourceFile = staged;
+        sourcePath = staged.path;
+      }
+      if (sourceFile == null || !await sourceFile.exists()) {
+        _toast(_t('apkImportFailed'));
+        return;
+      }
+      sourcePath = sourceFile.path;
+      final info = await _androidGame.inspectApk(sourcePath);
+      if (build.version.isEmpty || info.versionName.isEmpty ||
+          !_versionsMatchExactly(build.version, info.versionName)) {
+        _toast(
+          build.version.isEmpty || info.versionName.isEmpty
+              ? _t('apkVersionUnknown')
+              : _t('apkVersionMismatch'),
+        );
+        return;
+      }
+
+      final documents = await getApplicationDocumentsDirectory();
+      final apkDirectory = Directory(p.join(documents.path, 'Revive', 'APKs'));
+      await apkDirectory.create(recursive: true);
+      final destination = File(p.join(apkDirectory.path, '${build.id}.apk'));
+      await sourceFile.copy(destination.path);
+
+      final updated = build.copyWith(
+        apkPath: destination.path,
+        apkPackage: info.packageName,
+        apkVersionName: info.versionName,
+        apkVersionCode: info.versionCode,
+      );
+      final index = _builds.indexWhere((item) => item.id == build.id);
+      if (index < 0 || !mounted) return;
+      setState(() => _builds[index] = updated);
+      await _library.save(_builds);
+      _toast(_t('apkImported'));
+    } on PlatformException catch (error) {
+      debugPrint('APK inspection failed: $error');
+      if (mounted) _toast(_t('apkImportFailed'));
+    } catch (error) {
+      debugPrint('APK import failed: $error');
+      if (mounted) _toast(_t('apkImportFailed'));
+    } finally {
+      try {
+        await FilePicker.platform.clearTemporaryFiles();
+      } catch (_) {}
+      try {
+        await stagedFile?.delete();
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _playBuild(ImportedBuild build) async {
+    if (build.apkPath.isEmpty || build.apkPackage.isEmpty) {
+      _toast(_t('playInfo'));
+      return;
+    }
+    if (!await File(build.apkPath).exists()) {
+      _toast(_t('apkLaunchFailed'));
+      return;
+    }
+    try {
+      await _androidGame.launchPackage(build.apkPackage);
+    } on PlatformException catch (error) {
+      if (error.code == 'APP_NOT_INSTALLED') {
+        try {
+          await _androidGame.installApk(build.apkPath);
+          if (mounted) _toast(_t('apkInstallStarted'));
+        } on PlatformException catch (installError) {
+          debugPrint('APK installation request failed: $installError');
+          if (mounted) {
+            _toast(installError.code == 'INSTALL_PERMISSION_REQUIRED'
+                ? _t('apkInstallPermission')
+                : _t('apkLaunchFailed'));
+          }
+        }
+      } else {
+        debugPrint('Game launch failed: $error');
+        if (mounted) _toast(_t('apkLaunchFailed'));
+      }
+    } catch (error) {
+      debugPrint('Game launch failed: $error');
+      if (mounted) _toast(_t('apkLaunchFailed'));
+    }
+  }
+
   Future<void> _editBuild(ImportedBuild build) async {
     final result = await showDialog<ImportedBuild>(
       context: context,
@@ -175,7 +327,11 @@ class _LauncherScreenState extends State<LauncherScreen> {
         settings: widget.settings,
         onPlay: () {
           Navigator.pop(sheetContext);
-          _toast(_t('playInfo'));
+          _playBuild(build);
+        },
+        onImportApk: () {
+          Navigator.pop(sheetContext);
+          _importApk(build);
         },
         onEdit: () {
           Navigator.pop(sheetContext);
