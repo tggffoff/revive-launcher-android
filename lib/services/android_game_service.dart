@@ -11,7 +11,7 @@ class AndroidGameService {
       <String, Object?>{'path': path},
     );
     if (result == null) {
-      throw const PlatformException(
+      throw PlatformException(
         code: 'APK_METADATA',
         message: 'Android returned no APK metadata.',
       );
