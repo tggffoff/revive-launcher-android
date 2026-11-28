@@ -129,7 +129,7 @@ class _LauncherScreenState extends State<LauncherScreen> {
 
 
   (int, int, int)? _versionParts(String value) {
-    final match = RegExp(r'(\d+)\\.(\d+)(?:\\.(\d+))?').firstMatch(value);
+    final match = RegExp(r'([0-9]+)[.]([0-9]+)(?:[.]([0-9]+))?').firstMatch(value);
     if (match == null) return null;
     return (
       int.parse(match.group(1)!),
@@ -139,10 +139,10 @@ class _LauncherScreenState extends State<LauncherScreen> {
   }
 
   int? _changelist(String value) {
-    final tagged = RegExp(r'CL[-_ ]?(\d+)', caseSensitive: false)
+    final tagged = RegExp(r'CL[-_ ]?([0-9]+)', caseSensitive: false)
         .firstMatch(value);
     if (tagged != null) return int.tryParse(tagged.group(1)!);
-    final suffix = RegExp(r'[-_](\d{5,})
+    final suffix = RegExp(r'[-_]([0-9]{5,})
     final result = await showDialog<ImportedBuild>(
       context: context,
       builder: (_) =>
