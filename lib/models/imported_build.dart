@@ -11,6 +11,10 @@ class ImportedBuild {
     required this.hasEngine,
     required this.hasFortniteGame,
     this.fingerprint = '',
+    this.apkPath = '',
+    this.apkPackage = '',
+    this.apkVersionName = '',
+    this.apkVersionCode = 0,
   });
 
   final String id;
@@ -29,6 +33,12 @@ class ImportedBuild {
   /// Content signature used to refuse importing the same build twice.
   final String fingerprint;
 
+  /// APK copied into Revive's private storage and associated with this build.
+  final String apkPath;
+  final String apkPackage;
+  final String apkVersionName;
+  final int apkVersionCode;
+
   Map<String, dynamic> toJson() => <String, dynamic>{
         'id': id,
         'name': name,
@@ -41,6 +51,10 @@ class ImportedBuild {
         'hasEngine': hasEngine,
         'hasFortniteGame': hasFortniteGame,
         'fingerprint': fingerprint,
+        'apkPath': apkPath,
+        'apkPackage': apkPackage,
+        'apkVersionName': apkVersionName,
+        'apkVersionCode': apkVersionCode,
       };
 
   factory ImportedBuild.fromJson(Map<String, dynamic> json) => ImportedBuild(
@@ -55,6 +69,10 @@ class ImportedBuild {
         hasEngine: json['hasEngine'] as bool? ?? false,
         hasFortniteGame: json['hasFortniteGame'] as bool? ?? false,
         fingerprint: json['fingerprint'] as String? ?? '',
+        apkPath: json['apkPath'] as String? ?? '',
+        apkPackage: json['apkPackage'] as String? ?? '',
+        apkVersionName: json['apkVersionName'] as String? ?? '',
+        apkVersionCode: json['apkVersionCode'] as int? ?? 0,
       );
 
   ImportedBuild copyWith({
@@ -62,6 +80,10 @@ class ImportedBuild {
     String? version,
     String? description,
     String? trailerUrl,
+    String? apkPath,
+    String? apkPackage,
+    String? apkVersionName,
+    int? apkVersionCode,
   }) =>
       ImportedBuild(
         id: id,
@@ -75,6 +97,10 @@ class ImportedBuild {
         hasEngine: hasEngine,
         hasFortniteGame: hasFortniteGame,
         fingerprint: fingerprint,
+        apkPath: apkPath ?? this.apkPath,
+        apkPackage: apkPackage ?? this.apkPackage,
+        apkVersionName: apkVersionName ?? this.apkVersionName,
+        apkVersionCode: apkVersionCode ?? this.apkVersionCode,
       );
 }
 
