@@ -25,7 +25,15 @@ ensure_permission("android.permission.INTERNET")
 ensure_permission("android.permission.REQUEST_INSTALL_PACKAGES")
 # Revive launches only the package identified by the APK the user imported.
 # Package visibility is required for PackageManager to resolve its launch intent.
-ensure_permission("android.permission.QUERY_ALL_PACKAGES")
+# Fortnite's package is declared explicitly rather than requesting visibility
+# into every installed application.
+queries = root.find("queries")
+if queries is None:
+    queries = ET.Element("queries")
+    root.insert(0, queries)
+if not any(n.get(ANDROID + "name") == "com.epicgames.fortnite"
+           for n in queries.findall("package")):
+    ET.SubElement(queries, "package", {ANDROID + "name": "com.epicgames.fortnite"})
 
 application = root.find("application")
 if application is None:
@@ -147,6 +155,9 @@ class MainActivity : FlutterActivity() {{
                                 @Suppress("DEPRECATION")
                                 packageManager.getPackageArchiveInfo(file.absolutePath, 0)
                             }} ?: throw IllegalArgumentException("Invalid APK")
+                            if (info.packageName != "com.epicgames.fortnite") {{
+                                throw IllegalArgumentException("This APK is not Fortnite for Android")
+                            }}
                             result.success(mapOf(
                                 "packageName" to info.packageName,
                                 "versionName" to (info.versionName ?: ""),
@@ -180,6 +191,9 @@ class MainActivity : FlutterActivity() {{
                         "launchPackage" -> {{
                             val target = call.argument<String>("packageName")
                                 ?: throw IllegalArgumentException("Package name missing")
+                            if (target != "com.epicgames.fortnite") {{
+                                throw IllegalArgumentException("Unsupported game package")
+                            }}
                             val intent = packageManager.getLaunchIntentForPackage(target)
                                 ?: throw IllegalStateException("APP_NOT_INSTALLED")
                             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
