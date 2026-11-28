@@ -176,12 +176,13 @@ class _LauncherScreenState extends State<LauncherScreen> {
       if ((sourcePath == null || sourcePath.isEmpty) &&
           selected.bytes != null) {
         final cache = await getTemporaryDirectory();
-        stagedFile = File(p.join(
+        final staged = File(p.join(
           cache.path,
           'revive-import-${DateTime.now().microsecondsSinceEpoch}.apk',
         ));
-        await stagedFile!.writeAsBytes(selected.bytes!, flush: true);
-        sourcePath = stagedFile!.path;
+        await staged.writeAsBytes(selected.bytes!, flush: true);
+        stagedFile = staged;
+        sourcePath = staged.path;
       }
       if (sourcePath == null || sourcePath.isEmpty) {
         _toast(_t('apkImportFailed'));
