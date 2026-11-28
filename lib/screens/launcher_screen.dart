@@ -160,15 +160,35 @@ class _LauncherScreenState extends State<LauncherScreen> {
   }
 
   Future<void> _importApk(ImportedBuild build) async {
+    File? stagedFile;
     try {
       final picked = await FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: const <String>['apk'],
-        withData: false,
+        withData: true,
       );
       if (picked == null || picked.files.isEmpty) return;
-      final sourcePath = picked.files.single.path;
+      final selected = picked.files.single;
+      String? sourcePath = selected.path;
+
+      // Android document providers can return file bytes without a usable path.
+      // Stage those bytes in the app cache for native inspection and copying.
+      if ((sourcePath == null || sourcePath.isEmpty) &&
+          selected.bytes != null) {
+        final cache = await getTemporaryDirectory();
+        stagedFile = File(p.join(
+          cache.path,
+          'revive-import-${DateTime.now().microsecondsSinceEpoch}.apk',
+        ));
+        await stagedFile!.writeAsBytes(selected.bytes!, flush: true);
+        sourcePath = stagedFile!.path;
+      }
       if (sourcePath == null || sourcePath.isEmpty) {
+        _toast(_t('apkImportFailed'));
+        return;
+      }
+      final sourceFile = File(sourcePath);
+      if (!await sourceFile.exists()) {
         _toast(_t('apkImportFailed'));
         return;
       }
@@ -187,7 +207,7 @@ class _LauncherScreenState extends State<LauncherScreen> {
       final apkDirectory = Directory(p.join(documents.path, 'Revive', 'APKs'));
       await apkDirectory.create(recursive: true);
       final destination = File(p.join(apkDirectory.path, '${build.id}.apk'));
-      await File(sourcePath).copy(destination.path);
+      await sourceFile.copy(destination.path);
 
       final updated = build.copyWith(
         apkPath: destination.path,
@@ -209,6 +229,9 @@ class _LauncherScreenState extends State<LauncherScreen> {
     } finally {
       try {
         await FilePicker.platform.clearTemporaryFiles();
+      } catch (_) {}
+      try {
+        await stagedFile?.delete();
       } catch (_) {}
     }
   }
