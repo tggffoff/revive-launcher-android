@@ -141,13 +141,14 @@ class _NicknameDialogState extends State<NicknameDialog> {
       );
 }
 
-/// Details of an imported build.
+/// Details of an imported build and its matching Android APK.
 class BuildSheet extends StatelessWidget {
   const BuildSheet({
     super.key,
     required this.item,
     required this.settings,
     required this.onPlay,
+    required this.onImportApk,
     required this.onEdit,
     required this.onDelete,
   });
@@ -155,6 +156,7 @@ class BuildSheet extends StatelessWidget {
   final ImportedBuild item;
   final AppSettings settings;
   final VoidCallback onPlay;
+  final VoidCallback onImportApk;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
@@ -205,7 +207,23 @@ class BuildSheet extends StatelessWidget {
                 style: const TextStyle(color: Colors.greenAccent, fontSize: 11),
               ),
             ],
-            const SizedBox(height: 15),
+            const SizedBox(height: 12),
+            Text(
+              item.apkPackage.isEmpty
+                  ? t('apkNotLinked')
+                  : t('apkLinked', <String, Object>{
+                      'version': item.apkVersionName,
+                      'package': item.apkPackage,
+                    }),
+              style: const TextStyle(color: reviveMuted, fontSize: 11),
+            ),
+            const SizedBox(height: 6),
+            OutlinedButton.icon(
+              onPressed: onImportApk,
+              icon: const Icon(Icons.android),
+              label: Text(t('importApk')),
+            ),
+            const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: () => openLink(
                 context,
