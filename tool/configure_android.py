@@ -102,10 +102,10 @@ tree.write(MANIFEST, encoding="utf-8", xml_declaration=True)
 paths = RESOURCES / "xml"
 paths.mkdir(parents=True, exist_ok=True)
 (paths / "revive_file_paths.xml").write_text(
-    '<?xml version="1.0" encoding="utf-8"?>\\n'
-    '<paths xmlns:android="http://schemas.android.com/apk/res/android">\\n'
-    '    <files-path name="revive_files" path="." />\\n'
-    '</paths>\\n',
+    '<?xml version="1.0" encoding="utf-8"?>\n'
+    '<paths xmlns:android="http://schemas.android.com/apk/res/android">\n'
+    '    <files-path name="revive_files" path="." />\n'
+    '</paths>\n',
     encoding="utf-8",
 )
 
