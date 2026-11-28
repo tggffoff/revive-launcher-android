@@ -21,7 +21,10 @@ Application Flutter : version Android du launcher REVIVE.
 - Catalogue Android lu depuis l'API publique FortForge, avec copie hors ligne ;
   liens FortForge, Carbon et Helix.
 - Français, anglais, espagnol (langue du téléphone, anglais par défaut).
-- Le bouton LANCER reste provisoire : le lancement n'est pas implémenté.
+- Association d'un APK Fortnite Android à un build importé, avec contrôle de la
+  version et du changelist avant d'accepter l'association.
+- Installation de l'APK via l'installateur Android (confirmation de l'utilisateur)
+  et ouverture de l'application Fortnite déjà installée depuis LANCER.
 
 ## Réglage Supabase (obligatoire pour la connexion)
 
@@ -50,6 +53,13 @@ flutter build apk --release
 ```
 
 ## Limites connues
+
+- Le lancement ouvre l'APK Fortnite associé, mais Revive ne peut pas copier
+  automatiquement les PAK importés dans le stockage privé de Fortnite. Android
+  isole les dossiers `Android/data` des autres applications. Le jeu peut donc
+  démarrer sans utiliser le build importé ; le raccordement des données nécessite
+  une méthode autorisée par Android (par exemple une intégration côté jeu ou un
+  accès privilégié explicitement configuré).
 
 - L'APK est signé avec la clé de debug générée à chaque compilation : pour
   installer une nouvelle version, il faut d'abord désinstaller l'ancienne, ce
