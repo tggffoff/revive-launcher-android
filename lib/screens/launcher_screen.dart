@@ -170,10 +170,13 @@ class _LauncherScreenState extends State<LauncherScreen> {
       if (picked == null || picked.files.isEmpty) return;
       final selected = picked.files.single;
       String? sourcePath = selected.path;
+      File? sourceFile =
+          sourcePath == null || sourcePath.isEmpty ? null : File(sourcePath);
 
-      // Android document providers can return file bytes without a usable path.
-      // Stage those bytes in the app cache for native inspection and copying.
-      if ((sourcePath == null || sourcePath.isEmpty) &&
+      // Some Android document providers return a stale/unreadable path while
+      // still supplying the selected APK bytes. Prefer staging those bytes
+      // whenever the reported path cannot be read.
+      if ((sourceFile == null || !await sourceFile.exists()) &&
           selected.bytes != null) {
         final cache = await getTemporaryDirectory();
         final staged = File(p.join(
@@ -182,17 +185,14 @@ class _LauncherScreenState extends State<LauncherScreen> {
         ));
         await staged.writeAsBytes(selected.bytes!, flush: true);
         stagedFile = staged;
+        sourceFile = staged;
         sourcePath = staged.path;
       }
-      if (sourcePath == null || sourcePath.isEmpty) {
+      if (sourceFile == null || !await sourceFile.exists()) {
         _toast(_t('apkImportFailed'));
         return;
       }
-      final sourceFile = File(sourcePath);
-      if (!await sourceFile.exists()) {
-        _toast(_t('apkImportFailed'));
-        return;
-      }
+      sourcePath = sourceFile.path;
       final info = await _androidGame.inspectApk(sourcePath);
       if (build.version.isEmpty || info.versionName.isEmpty ||
           !_versionsMatchExactly(build.version, info.versionName)) {
