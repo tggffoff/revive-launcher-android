@@ -483,9 +483,12 @@ class _LauncherScreenState extends State<LauncherScreen> {
   }
 
   Future<void> _playBuild(ImportedBuild build) async {
-    if (build.apkPath.isEmpty || build.apkPackage.isEmpty ||
-        !File(build.apkPath).isFile) {
+    if (build.apkPath.isEmpty || build.apkPackage.isEmpty) {
       _toast(_t('playInfo'));
+      return;
+    }
+    if (!await File(build.apkPath).exists()) {
+      _toast(_t('apkLaunchFailed'));
       return;
     }
     try {
